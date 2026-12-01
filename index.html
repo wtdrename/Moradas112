@@ -43,9 +43,7 @@
     <div class="botoes">
       <button id="notasFinesse" type="button" title="Escreve nas notas o número de quem está na chamada (Cisco Finesse)">📞 Número da Finesse</button>
       <button id="notasGoMAP" type="button" title="Marca a morada no goMAP e abre o formulário Criar com os dados das notas (precisa de uma morada já localizada)">📍 goMAP</button>
-      <button id="notasCopiar" type="button">📋 Copiar resumo</button>
       <button id="notasNova" type="button" title="Limpa as notas (esta fica guardada nas notas anteriores)">🗒 Nova chamada</button>
-      <button id="notasApagar" type="button" title="Apaga todas as notas deste PC, a aberta e as anteriores (troca de turno)">🗑 Apagar notas</button>
     </div>
     <select id="notasHistorico" hidden title="Notas das últimas 12 horas (a que está aberta fica guardada)"></select>
     <div id="notasEstado"></div>
@@ -148,7 +146,7 @@
 <script src="js/definicoes.js?v=20261119e"></script>
 <script src="js/pesquisa.js?v=20261119e"></script>
 <script src="js/arranque.js?v=20261119e"></script>
-<script src="js/notas.js?v=20261201c"></script>
+<script src="js/notas.js?v=20261201d"></script>
 <script>
 (() => {
   const v = [...document.querySelectorAll("script[src], link[href]")].map(e => (e.getAttribute("src") || e.getAttribute("href")).match(/[?&]v=(\d{8}[a-z]?)/))

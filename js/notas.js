@@ -10,7 +10,7 @@ const regrasDasNotas = base => REGRAS_NOTAS.filter(r => r.re.test(base));
 // ---------- notas da chamada: escreve-se à vontade, como no bloco de notas, e a página deteta
 // telefones, nomes, entidades, ruas, andar/porta e palavras de alerta ----------
 // Os dados são pessoais: ficam só neste browser (localStorage), nunca saem do PC,
-// e apagam-se ao fim de 12 horas ou no botão "Apagar notas".
+// e apagam-se ao fim de 12 horas.
 
 // texto sem acentos e em minúsculas, com o mesmo comprimento do original (para recortar o original nas mesmas posições)
 const notasBase = s => s.replace(/[\s\S]/g, c => c.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().charAt(0) || c);
@@ -382,7 +382,7 @@ function dadosParaGoMAP() {
   const VALIDADE = 12 * 3600e3; // chamada vista na Finesse
 
   // ---- todas as notas das últimas 12 horas (um turno): [{ id, inicio, quando, texto }]; a aberta é a do id atualId ----
-  const HIST = "notas112.historico", ATUAL = "notas112.atual", APAGADAS = "notas112.apagadas", GUARDA = 12 * 3600e3;
+  const HIST = "notas112.historico", ATUAL = "notas112.atual", GUARDA = 12 * 3600e3;
   const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const validas = h => (Array.isArray(h) ? h : []).filter(n => n && n.id && typeof n.texto === "string" && n.texto.trim() && Date.now() - n.quando < GUARDA);
   const lerLS = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -405,9 +405,7 @@ function dadosParaGoMAP() {
     gravarLS(HIST, historico); gravarLS(ATUAL, atualId);
   }
   // noutro separador da Moradas 112 mudaram as notas: fica com as de lá, menos a que está aberta aqui
-  // (com "Apagar notas" noutro separador, este apaga também a que tem aberta)
   window.addEventListener("storage", e => {
-    if (e.key === APAGADAS && e.newValue) { limparTudo(); return; }
     if (e.key !== HIST) return;
     const aqui = historico.find(n => n.id === atualId);
     historico = validas(lerLS(HIST)).filter(n => n.id !== atualId).concat(aqui ? [aqui] : []);
@@ -526,7 +524,7 @@ function dadosParaGoMAP() {
     secao("Entidades", d.entidades, (el, e) => span(el, e));
     secao("Alertas", d.alertas, (el, a) => span(el, "⚠ " + a, "alerta"));
     if (!det.children.length) det.appendChild(Object.assign(document.createElement("div"), { className: "vazio", textContent: "Nada detetado ainda." }));
-    const tit = det.appendChild(Object.assign(document.createElement("div"), { className: "titulo item", textContent: "Resumo (o que o 📋 copia) " }));
+    const tit = det.appendChild(Object.assign(document.createElement("div"), { className: "titulo item", textContent: "Resumo " }));
     botao(tit, "📝 Observações goMAP", "Põe o resumo nas Observações do formulário do goMAP (substitui; sem formulário aberto, copia)", () => {
       const g = dadosParaGoMAP();
       if (g.cortado) setTimeout(() => avisar("O resumo tem mais de 150 caracteres: no goMAP só fica o início."), 2600);
@@ -562,12 +560,6 @@ function dadosParaGoMAP() {
     if (notas.value.trim() && !historico.some(n => n.id === atualId)) { notas.value = ""; atualId = novoId(); desenhar(); }
     preencherLista();
   }, 5 * 60e3);
-  // "Apagar notas" (troca de turno): todas as notas deste browser, a aberta incluída, também nos outros separadores
-  function limparTudo() {
-    historico = []; atualId = novoId();
-    guardar();
-    notas.value = ""; limparCaixa(); desenhar(); preencherLista();
-  }
   // a morada detetada nas notas vai logo para a caixa de pesquisa (0,7 s depois de parar de escrever, para não
   // pesquisar uma rua a meio, nem "heli" a meio de "helicóptero"). O cursor fica nas notas.
   let moradaAuto = "", tAuto;
@@ -617,20 +609,11 @@ function dadosParaGoMAP() {
     if (!ponto) return avisar(document.getElementById("caixa").value.trim() ? "Ainda a localizar a morada — espera que apareça o quartel." : "Põe primeiro a morada (na caixa ou nas notas).");
     marcarGoMAP();
   };
-  document.getElementById("notasCopiar").onclick =() => notas.value.trim() ? copiar(resumoNotas(notas.value), "Resumo copiado.") : avisar("Não há notas.");
   document.getElementById("notasNova").onclick = () => {
     if (!notas.value.trim()) { notas.focus(); return; } // já está vazia
     gravarAtual(); atualId = novoId(); guardar();
     notas.value = ""; desenhar(); preencherLista(); notas.focus(); moradaAuto = "";
     limparCaixa();
-  };
-  document.getElementById("notasApagar").onclick = () => {
-    if (!notas.value.trim() && !historico.length) { avisar("Não há notas para apagar."); return; }
-    if (!confirm("Apagar TODAS as notas deste PC (a aberta e as anteriores)? Não dá para desfazer.")) return;
-    limparTudo();
-    gravarLS(APAGADAS, Date.now()); // avisa os outros separadores
-    avisar("Notas apagadas.");
-    notas.focus();
   };
 
   // ---- auto-completar (sugestaoNotas): as sugestões aparecem por baixo do cursor; ↑↓ escolhem, Tab ou clique põe, Esc esconde ----
