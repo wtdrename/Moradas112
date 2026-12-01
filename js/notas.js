@@ -72,7 +72,7 @@ const GRUPOS_SUGERIDOS = [...NATUREZAS_NOTAS.map(n => [n.nome, ...n.palavras]), 
 // (com 3 letras pelo menos), do mais comprido para o mais curto: "acidente ro" sugere "acidente rodoviário"
 function sugestaoNotas(antes) {
   const linha = antes.slice(antes.lastIndexOf("\n") + 1);
-  if (!/\p{L}$/u.test(linha)) return null;
+  if (!/\p{L}$/u.test(linha)) return sugestaoRua(antes, linha);
   const base = notasBase(linha);
   for (let i = 0; i <= base.length - 3; i++) {
     if (i && /[a-z0-9]/.test(base[i - 1])) continue;
@@ -81,7 +81,25 @@ function sugestaoNotas(antes) {
     const palavras = GRUPOS_SUGERIDOS.map(g => g.some((s, k) => { const b = notasBase(s); return b.startsWith(fim) && (b.length > fim.length || k > 0); }) ? g[0] : null).filter(Boolean);
     if (palavras.length) return { ini: antes.length - linha.length + i, palavras: palavras.slice(0, 6) };
   }
-  return null;
+  return sugestaoRua(antes, linha);
+}
+
+// a escrever uma rua ("rua joao ortigao ra", "av liberdad 12"): o nome oficial corrigido (lista de ruas, corrigirLocal),
+// desde o tipo de via até ao cursor. Só a partir de 3 letras do nome, e só se for diferente do que está escrito
+function sugestaoRua(antes, linha) {
+  if (typeof corrigirLocal !== "function" || typeof indiceRuas !== "function" || !indiceRuas().length) return null;
+  if (!/[\p{L}\d]$/u.test(linha)) return null;
+  const base = notasBase(linha);
+  // o último tipo de via da linha ("rua", "av.", "tv"…) no início de uma palavra
+  let ini = -1;
+  for (const m of base.matchAll(/(?<![a-z0-9])([a-z]+)\.?\s+/g)) if (TIPOS[m[1]]) ini = m.index;
+  if (ini < 0) return null;
+  const escrito = linha.slice(ini);
+  if (notasBase(escrito).replace(/^[a-z]+\.?\s+/, "").replace(/[^a-z]/g, "").length < 3) return null;
+  const igual = s => semAcentos(s) === semAcentos(escrito);
+  const palavras = corrigirLocal(escrito).map(s => s.replace(/, (?=\S+$)/, " "));
+  if (palavras.some(igual)) return null; // já está bem escrita
+  return palavras.length ? { ini: antes.length - linha.length + ini, palavras, rua: true } : null;
 }
 
 const ENTIDADES = [
