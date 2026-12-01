@@ -34,6 +34,7 @@ const NATUREZAS_NOTAS = [
   { codigo: "7402", nome: "Abertura de porta s/ socorro", palavras: ["abertura porta s/socorro", "porta sem socorro", "porta s/socorro"], fonte: "PUB", aviso: "CHAMAR PM", ligar: "PM" },
   { codigo: "2501", nome: "Elevador", palavras: ["elevador", "elevadores"], fonte: "PUB" },
   { codigo: "8711", nome: "Primeira avaliação", palavras: ["primeira avaliação"], fonte: "RSBL" },
+  { codigo: "8721", nome: "Teleassistência avaria", palavras: ["teleassistência avaria", "tele assistência avaria", "avaria teleassistência", "avaria"], fonte: "RSBL" },
   { codigo: "8720", nome: "Adesão teleassistência", palavras: ["adesão teleassistência", "teleassistência"], fonte: "RSBL" },
   { codigo: "8700", nome: "Assistência à população", palavras: ["assistência à população", "assistência população", "apoio"], fonte: "PUB" },
   { codigo: "7703", nome: "Auxílio transporte", palavras: ["auxílio transporte", "auxílio ao transporte", "auxílio de transporte"], fonte: "PUB" },
@@ -55,8 +56,8 @@ const NATUREZAS_NOTAS = [
 ];
 // a palavra inteira (não "gas" dentro de "lisboagas"), com qualquer espaço entre as palavras
 const reNatureza = p => new RegExp("(?<![a-z0-9])" + notasBase(p).replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&").replace(/ /g, "\\s+") + "(?![a-z0-9])", "g");
-// o nome da natureza também conta (é o texto que o auto-completar põe nas notas)
-NATUREZAS_NOTAS.forEach(n => n.res = [n.nome, ...n.palavras].map(reNatureza));
+// o nome da natureza e o código também contam (o nome é o texto que o auto-completar põe nas notas; "8721" também dá a natureza)
+NATUREZAS_NOTAS.forEach(n => n.res = [n.nome, n.codigo, ...n.palavras].map(reNatureza));
 // "sem encarcerados", "não há cheiro", "nem fumo": a palavra negada não conta
 const RE_NEGA = /(?:^|[^a-z0-9])(?:sem|nao|nem)(?:\s+(?:ha|tem|existem?|se nota|se ve))?\s+$/;
 const naturezaNasNotas = (base, n) => n.res.some(re => [...base.matchAll(re)].some(m => !RE_NEGA.test(base.slice(Math.max(0, m.index - 20), m.index))));
@@ -67,18 +68,21 @@ const naturezaNasNotas = (base, n) => n.res.some(re => [...base.matchAll(re)].so
 // basta acrescentar à lista, escritas como devem ficar nas notas. Compara-se sem acentos nem maiúsculas.
 const SUGESTOES_NOTAS = [];
 // cada grupo: o texto que fica nas notas (o nome da natureza) primeiro, depois as palavras que o sugerem
-const GRUPOS_SUGERIDOS = [...NATUREZAS_NOTAS.map(n => [n.nome, ...n.palavras]), ...SUGESTOES_NOTAS.map(p => [p])];
+const GRUPOS_SUGERIDOS = [...NATUREZAS_NOTAS.map(n => [n.nome, n.codigo, ...n.palavras]), ...SUGESTOES_NOTAS.map(p => [p])];
 // as sugestões para o texto antes do cursor: { ini, palavras }, ou null. Conta o fim da linha a partir do início de uma palavra
 // (com 3 letras pelo menos), do mais comprido para o mais curto: "acidente ro" sugere "acidente rodoviário"
 function sugestaoNotas(antes) {
   const linha = antes.slice(antes.lastIndexOf("\n") + 1);
-  if (!/\p{L}$/u.test(linha)) return sugestaoRua(antes, linha);
+  if (!/[\p{L}\d]$/u.test(linha)) return sugestaoRua(antes, linha);
   const base = notasBase(linha);
   for (let i = 0; i <= base.length - 3; i++) {
     if (i && /[a-z0-9]/.test(base[i - 1])) continue;
     const fim = base.slice(i);
     // a opção é sempre o nome da natureza: "bura" ou "buraco" dão "Sinalizar buraco"
-    const palavras = GRUPOS_SUGERIDOS.map(g => g.some((s, k) => { const b = notasBase(s); return b.startsWith(fim) && (b.length > fim.length || k > 0); }) ? g[0] : null).filter(Boolean);
+    // primeiro as que começam pelo que se escreveu; depois as que têm uma palavra a começar assim ("avaria" dá todas as "… avaria")
+    const comeca = GRUPOS_SUGERIDOS.filter(g => g.some((s, k) => { const b = notasBase(s); return b.startsWith(fim) && (b.length > fim.length || k > 0); }));
+    const contem = GRUPOS_SUGERIDOS.filter(g => !comeca.includes(g) && g.some(s => new RegExp("[^a-z0-9]" + fim.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&")).test(notasBase(s))));
+    const palavras = [...comeca, ...contem].map(g => g[0]);
     if (palavras.length) return { ini: antes.length - linha.length + i, palavras: palavras.slice(0, 6) };
   }
   return sugestaoRua(antes, linha);
