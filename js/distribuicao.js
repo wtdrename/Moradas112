@@ -30,13 +30,6 @@
     });
   }
 
-  function mostrarAcesso(ativo) {
-    $("rotuloSenha").hidden = senha.disabled = ativo;
-    $("opcaoGuardar").hidden = ativo || !memoria;
-    esquecer.hidden = !ativo;
-    guardar.checked = false;
-  }
-
   async function abrir(p, base) {
     const chave = await crypto.subtle.deriveKey({
       name: "PBKDF2", hash: "SHA-256", salt: bytes(p.sal), iterations: 600000
@@ -46,69 +39,156 @@
     }, chave, bytes(p.dados));
   }
 
-  function mostrarVersao() {
-    if (!pacote) return;
-    const v = pacote.versao, instaladas = [...versoesVistas];
-    const instalada = instaladas[0];
-    const maisNova = instalada && v.localeCompare(instalada, "pt", { numeric: true }) > 0;
-    versao.textContent = instaladas.length > 1 ? "Várias versões instaladas. Verifica o Tampermonkey."
-      : !instalada ? "Script não detetado. Disponível v" + v
-      : instalada === v ? "Atualizado · v" + v
-      : "Instalada v" + instalada + " · Disponível v" + v;
-    botao.textContent = (maisNova ? "Descarregar atualização v" : "Descarregar script v") + v;
-    $("tabFolha").textContent = maisNova ? "⚙ Definições · Atualização" : "⚙ Definições";
-  }
+  const auto = $("autoScript"), verificar = $("verificarScript"), ajuda = $("ajudaScript");
+  const publica = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAxn9P8aMk3WK0KmKchmH13sDpYdXA2LxggQzg/H0dn2JuMoXNnPa0lcmdhELJORBRaKnS/QKul+iY2etWeXkLQ==";
+  let carregador, acessoGuardado = false, ocupado = false, consultado = false, temporizador;
+  try { auto.checked = localStorage.getItem("q112-auto") !== "nao"; } catch {}
+  const posterior = (a, b) => a.localeCompare(b, "en", { numeric: true }) > 0;
+  const pendente = () => carregador && pacote && posterior(pacote.versao, carregador.preparada || carregador.ativa);
+  const migrar = () => !carregador || pacote.carregador !== carregador.carregador;
 
-  async function carregar() {
-    botao.disabled = true;
-    try {
-      const r = await fetch("quarteis-112.json", { cache: "no-cache", credentials: "omit" });
-      if (!r.ok) throw new Error();
-      const p = await r.json();
-      if (!/^\d+(\.\d+)+$/.test(p.versao) || !p.sal || !p.iv || !p.dados) throw new Error();
-      pacote = p;
-      mostrarVersao();
-      const chave = await acesso("ler").catch(() => { memoria = false; });
-      mostrarAcesso(!!chave);
-    } catch {
-      versao.textContent = "Não foi possível obter o pacote do Quartéis 112.";
-      botao.textContent = "Tentar novamente";
-    } finally {
-      botao.disabled = false;
+  function mostrar() {
+    const instalada = [...versoesVistas][0];
+    const varias = versoesVistas.size > 1;
+    const falta = pacote && (migrar() || pendente()) && !varias;
+    const pedir = falta && !acessoGuardado;
+    $("rotuloSenha").hidden = !pedir;
+    senha.disabled = !pedir || ocupado;
+    $("opcaoGuardar").hidden = !pedir || !memoria;
+    esquecer.hidden = !acessoGuardado;
+    $("opcaoAuto").hidden = !pacote;
+    verificar.hidden = !carregador && !!pacote;
+    verificar.disabled = esquecer.disabled = auto.disabled = guardar.disabled = botao.disabled = ocupado;
+    botao.hidden = !falta;
+    $("tabFolha").textContent = falta && (instalada || carregador) ? "⚙ Definições · Atualização" : "⚙ Definições";
+    if (!pacote) return;
+    if (varias) {
+      versao.textContent = "Várias versões instaladas. Mantém apenas uma cópia no Tampermonkey.";
+      ajuda.textContent = "";
+      return;
+    }
+    const v = pacote.versao;
+    if (!carregador) {
+      versao.textContent = instalada ? "Quartéis 112 v" + instalada + " · Sem carregador"
+        : "Carregador não detetado · Quartéis 112 v" + v;
+      botao.textContent = instalada ? "Migrar para o carregador · v" + v : "Descarregar carregador · v" + v;
+      ajuda.textContent = "Importa o ficheiro no Tampermonkey, confirma a instalação ou atualização e carrega em F5.";
+    } else {
+      versao.textContent = "Carregador v" + carregador.carregador + " ativo · Quartéis 112 v" + carregador.ativa
+        + (carregador.preparada ? " · v" + carregador.preparada + " pronta para a próxima abertura"
+          : falta ? " · Disponível v" + v : " · Atualizado");
+      botao.textContent = migrar() ? "Descarregar novo carregador" : "Preparar atualização v" + v;
+      ajuda.textContent = migrar() ? "Esta versão requer confirmação no Tampermonkey."
+        : carregador.preparada ? "Atualiza as páginas com F5 quando for oportuno."
+        : auto.checked && !acessoGuardado ? "Sem acesso guardado, a próxima atualização pedirá a palavra-passe."
+        : auto.checked ? "Verifica ao abrir o Moradas 112. A nova versão só arranca na próxima abertura de cada página."
+        : "Podes verificar e preparar as atualizações manualmente.";
     }
   }
 
-  esquecer.addEventListener("click", async () => {
-    esquecer.disabled = botao.disabled = true;
-    try {
-      await acesso("apagar");
-      mostrarAcesso(false);
-      estado.textContent = "Acesso apagado deste navegador.";
-    } catch {
-      estado.textContent = "Não foi possível apagar o acesso. Verifica os dados do site no navegador.";
-    } finally { esquecer.disabled = botao.disabled = false; }
+  function consultar() {
+    document.dispatchEvent(new CustomEvent("q112-consultar"));
+  }
+  function tentarAutomaticamente() {
+    if (ocupado || consultado || !carregador || !pacote) return;
+    consultado = true;
+    if (pendente() && !migrar() && auto.checked && acessoGuardado && !botao.hidden) obter();
+  }
+  document.addEventListener("q112-carregador", e => {
+    let d;
+    try { d = JSON.parse(e.detail); } catch { return; }
+    if (!d || typeof d.ativa !== "string" || typeof d.carregador !== "string") return;
+    carregador = d;
+    if (temporizador) {
+      clearTimeout(temporizador);
+      temporizador = null;
+      ocupado = false;
+      estado.textContent = d.erro || (d.preparada ? "Atualização validada e guardada." : "Versão mantida.");
+    }
+    mostrar();
+    tentarAutomaticamente();
+  });
+  window.addEventListener("load", consultar, { once: true });
+  document.addEventListener("q112-resposta", () => {
+    if (!carregador && versoesVistas.size) consultar();
+    mostrar();
   });
 
-  form.addEventListener("submit", async e => {
-    e.preventDefault();
-    if (botao.disabled) return;
-    if (!pacote) return carregar();
-    const usarGuardada = senha.disabled, gravar = !usarGuardada && guardar.checked;
-    senha.disabled = guardar.disabled = esquecer.disabled = botao.disabled = true;
-    estado.textContent = "A desencriptar neste dispositivo…";
+  async function carregar(manual = false) {
+    if (ocupado) return;
+    ocupado = true;
+    estado.textContent = manual ? "A verificar…" : "";
+    consultar();
+    mostrar();
     try {
-      const pedido = usarGuardada ? acesso("ler")
+      const r = await fetch("quarteis-112.json", { cache: "no-store", credentials: "omit", redirect: "error" });
+      if (!r.ok) throw new Error();
+      const p = await r.json();
+      if (!/^\d+\.\d+$/.test(p.versao) || !p.sal || !p.iv || !p.dados || !p.assinatura || !p.carregador) throw new Error();
+      pacote = p;
+      acessoGuardado = !!await acesso("ler").catch(() => { memoria = false; });
+      consultar();
+      if (manual) estado.textContent = pendente() ? "Nova versão disponível." : "Verificação concluída.";
+    } catch {
+      pacote = null;
+      versao.textContent = "Não foi possível verificar a versão disponível.";
+      estado.textContent = "Tenta novamente. A instalação atual continua a funcionar.";
+    } finally { ocupado = false; mostrar(); }
+    if (!manual) tentarAutomaticamente();
+  }
+
+  auto.addEventListener("change", () => {
+    try { localStorage.setItem("q112-auto", auto.checked ? "sim" : "nao"); }
+    catch { estado.textContent = "Não consegui guardar esta preferência."; }
+    mostrar();
+  });
+  verificar.addEventListener("click", () => carregar(true));
+  esquecer.addEventListener("click", async () => {
+    ocupado = true;
+    mostrar();
+    try {
+      await acesso("apagar");
+      acessoGuardado = guardar.checked = false;
+      estado.textContent = "Acesso apagado deste navegador.";
+    } catch { estado.textContent = "Não foi possível apagar o acesso."; }
+    finally { ocupado = false; mostrar(); }
+  });
+
+  async function obter() {
+    if (!pacote || ocupado || botao.hidden) return;
+    ocupado = true;
+    const gravar = !acessoGuardado && guardar.checked;
+    mostrar();
+    estado.textContent = "A desencriptar e validar…";
+    try {
+      const pedido = acessoGuardado ? acesso("ler")
         : crypto.subtle.importKey("raw", utf8.encode(senha.value.trim()), "PBKDF2", false, ["deriveKey"]);
       senha.value = "";
       const base = await pedido;
       const ficheiro = await abrir(pacote, base);
+      const k = await crypto.subtle.importKey("spki", bytes(publica), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+      if (!await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, k, bytes(pacote.assinatura), ficheiro)) {
+        estado.textContent = "Assinatura inválida. A instalação atual foi mantida.";
+        return;
+      }
       let aviso = "";
       if (gravar) {
         try {
           await acesso("guardar", base);
-          mostrarAcesso(true);
+          acessoGuardado = true;
           aviso = "Acesso guardado. ";
         } catch { aviso = "Não foi possível guardar o acesso. "; }
+      }
+      if (!migrar()) {
+        temporizador = setTimeout(() => {
+          temporizador = null;
+          ocupado = false;
+          estado.textContent = "Sem confirmação do carregador. Carrega em F5 e confirma a versão.";
+          mostrar();
+        }, 8000);
+        const detail = JSON.stringify({ script: new TextDecoder().decode(ficheiro), assinatura: pacote.assinatura });
+        document.dispatchEvent(new CustomEvent("q112-atualizar", { detail }));
+        return;
       }
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([ficheiro], { type: "application/octet-stream" }));
@@ -117,22 +197,17 @@
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      estado.textContent = aviso + "Download iniciado. Instala o ficheiro no Tampermonkey e carrega em F5.";
+      estado.textContent = aviso + "Download iniciado. Importa o ficheiro no Tampermonkey e carrega em F5.";
     } catch {
-      estado.textContent = usarGuardada
-        ? "O acesso guardado não funcionou. Escolhe «Esquecer acesso guardado» e introduz a palavra-passe."
+      estado.textContent = acessoGuardado
+        ? "O acesso guardado não funcionou. Esquece o acesso e introduz a palavra-passe."
         : "Palavra-passe incorreta ou ficheiro danificado. Tenta novamente.";
     } finally {
-      senha.disabled = $("rotuloSenha").hidden;
-      guardar.disabled = esquecer.disabled = botao.disabled = false;
+      if (!temporizador) ocupado = false;
+      mostrar();
     }
-  });
-  let total = 0;
-  document.addEventListener("q112-resposta", () => {
-    if (total === versoesVistas.size) return;
-    total = versoesVistas.size;
-    mostrarVersao();
-  });
+  }
+  form.addEventListener("submit", e => { e.preventDefault(); obter(); });
   window.addEventListener("pagehide", () => { senha.value = ""; });
   carregar();
 })();

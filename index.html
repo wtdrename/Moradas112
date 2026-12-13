@@ -84,6 +84,10 @@
     <h3 id="tituloScript" hidden>Quartéis 112</h3>
     <form id="obterScript" class="definicoes" autocomplete="off" hidden>
       <div id="versaoScript" role="status">A verificar a versão disponível…</div>
+      <label id="opcaoAuto" hidden style="display:flex;align-items:center;gap:6px">
+        <input id="autoScript" type="checkbox" style="width:auto" checked> Atualizações automáticas com o acesso guardado
+      </label>
+      <small id="ajudaScript"></small>
       <label id="rotuloSenha" hidden>Palavra-passe de distribuição
         <input id="senhaScript" type="password" autocomplete="off" spellcheck="false" required disabled>
       </label>
@@ -95,6 +99,7 @@
       </div>
       <button id="esquecerScript" type="button" hidden>Esquecer acesso guardado</button>
       <button id="descarregarScript" type="submit" disabled>Descarregar script</button>
+      <button id="verificarScript" type="button" hidden>Verificar atualizações</button>
       <div id="estadoScript" role="status"></div>
     </form>
     <h3>Página</h3>
@@ -175,7 +180,7 @@
 <script src="js/definicoes.js?v=20261213b"></script>
 <script src="js/pesquisa.js?v=20261213a"></script>
 <script src="js/arranque.js?v=20261213a"></script>
-<script src="js/distribuicao.js?v=20261213g"></script>
+<script src="js/distribuicao.js?v=20261213h"></script>
 <script src="js/notas.js?v=20261213d"></script>
 <script>
 (() => {
