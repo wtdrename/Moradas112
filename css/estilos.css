@@ -20,8 +20,8 @@
 body { margin: 0; background: var(--fundo); color: var(--texto); font: 16px/1.4 "Segoe UI", system-ui, sans-serif; }
 footer#versao { margin: -16px 0 16px; text-align: center; font-size: 12px; color: var(--suave); }
 main { max-width: 2100px; margin: 14px auto 28px; padding: 0 14px; display: grid; gap: 14px; align-items: start;
-  grid-template-columns: minmax(300px, 1fr) minmax(300px, 1fr) minmax(0, 2fr);
-  grid-template-areas: "topo topo topo" "notas coluna mapa"; position: relative; }
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr) minmax(300px, 1fr);
+  grid-template-areas: "topo topo topo" "mapa coluna notas"; position: relative; }
 main > * { min-width: 0; }
 header { grid-area: topo; display: flex; align-items: center; gap: 18px; position: relative; z-index: 6; }
 header .linha { flex: 1; min-width: 0; }
@@ -43,8 +43,8 @@ summary { cursor: pointer; font-weight: 600; color: var(--azul); }
 @media (min-width: 1180px) { .pega { display: block; } main.ajustado { grid-template-columns: var(--colunas); } }
 #coluna { grid-area: coluna; } #notas { grid-area: notas; } #mapa { grid-area: mapa; }
 @media (max-width: 1179px) {
-  main { grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr);
-    grid-template-areas: "topo topo" "coluna mapa" "notas mapa"; grid-template-rows: auto auto 1fr; }
+  main { grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
+    grid-template-areas: "topo topo" "mapa coluna" "mapa notas"; grid-template-rows: auto auto 1fr; }
   main #notas { position: static; }
 }
 @media (max-width: 820px) {

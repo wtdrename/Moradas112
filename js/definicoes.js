@@ -1,4 +1,4 @@
-// ---------- larguras das três colunas (Notas | morada | Mapa): pegas para arrastar, gravadas neste PC ----------
+// ---------- larguras das três colunas (Mapa | morada | Notas): pegas para arrastar, gravadas neste PC ----------
 // Arrastar uma pega troca largura só entre as duas colunas vizinhas. Duplo clique repõe. Só com as três lado a lado.
 function reporColunas() {
   const main = document.querySelector("main");
@@ -7,7 +7,7 @@ function reporColunas() {
   try { localStorage.removeItem("moradasColunasV2"); } catch {}
 }
 (() => {
-  const main = document.querySelector("main"), colunas = [$("notas"), $("coluna"), $("mapa")];
+  const main = document.querySelector("main"), colunas = [$("mapa"), $("coluna"), $("notas")];
   const MINIMO = 300, CHAVE = "moradasColunasV2";
   const pegas = [0, 1].map(() => {
     const p = document.createElement("div");
@@ -31,9 +31,10 @@ function reporColunas() {
     });
   }
 
+  // A ordem guardada em V2 é notas, morada, mapa.
   try {
     const g = JSON.parse(localStorage.getItem(CHAVE));
-    if (Array.isArray(g) && g.length === 3 && g.every(w => typeof w === "number" && w > 0)) aplicar(g);
+    if (Array.isArray(g) && g.length === 3 && g.every(w => typeof w === "number" && w > 0)) aplicar(g.reverse());
   } catch {}
 
   pegas.forEach((p, i) => {
@@ -57,7 +58,7 @@ function reporColunas() {
         p.removeEventListener("pointerup", largar);
         p.removeEventListener("pointercancel", largar);
         document.body.classList.remove("a-arrastar");
-        if (atual) try { localStorage.setItem(CHAVE, JSON.stringify(atual.map(Math.round))); } catch {}
+        if (atual) try { localStorage.setItem(CHAVE, JSON.stringify(atual.map(Math.round).reverse())); } catch {}
       };
       p.addEventListener("pointermove", mover);
       p.addEventListener("pointerup", largar);
