@@ -44,11 +44,11 @@ summary { cursor: pointer; font-weight: 600; color: var(--azul); }
 #coluna { grid-area: coluna; } #notas { grid-area: notas; } #mapa { grid-area: mapa; }
 @media (max-width: 1179px) {
   main { grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
-    grid-template-areas: "topo topo" "mapa coluna" "mapa notas"; grid-template-rows: auto auto 1fr; }
+    grid-template-areas: "topo topo" "mapa notas" "mapa coluna"; grid-template-rows: auto auto 1fr; }
   main #notas { position: static; }
 }
 @media (max-width: 820px) {
-  main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "topo" "coluna" "mapa" "notas"; grid-template-rows: auto; padding: 0 8px; }
+  main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "topo" "notas" "coluna" "mapa"; grid-template-rows: auto; padding: 0 8px; }
   main #mapa { position: static; }
   header { gap: 10px; flex-wrap: wrap; }
   header .linha { flex: 1 0 100%; order: 2; }
