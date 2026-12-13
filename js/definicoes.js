@@ -1,14 +1,14 @@
-// ---------- larguras das três colunas (Mapa | morada | Notas): pegas para arrastar, gravadas neste PC ----------
+// ---------- larguras das três colunas (Notas | morada | Mapa): pegas para arrastar, gravadas neste PC ----------
 // Arrastar uma pega troca largura só entre as duas colunas vizinhas. Duplo clique repõe. Só com as três lado a lado.
 function reporColunas() {
   const main = document.querySelector("main");
   main.classList.remove("ajustado");
   main.style.removeProperty("--colunas");
-  try { localStorage.removeItem("moradasColunas"); } catch {}
+  try { localStorage.removeItem("moradasColunasV2"); } catch {}
 }
 (() => {
-  const main = document.querySelector("main"), colunas = [$("mapa"), $("coluna"), $("notas")];
-  const MINIMO = 300, CHAVE = "moradasColunas";
+  const main = document.querySelector("main"), colunas = [$("notas"), $("coluna"), $("mapa")];
+  const MINIMO = 300, CHAVE = "moradasColunasV2";
   const pegas = [0, 1].map(() => {
     const p = document.createElement("div");
     p.className = "pega";

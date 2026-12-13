@@ -179,19 +179,48 @@
     return area;
   }
 
-  // percursos que se veem ao chegar a área: o do quartel da área (cheio) e o do mais rápido, se for outro (tracejado)
-  function aplicarArea(nomes) {
-    areaVista = nomes;
-    calc.area = quarteisDaArea(nomes);
-    const rapido = calc.todos.find(x => x.pts.length);
-    visiveis = new Set([...calc.area, ...(rapido ? [rapido.k] : [])].filter(k => calc.todos.some(x => x.k === k && x.pts.length)));
+  let filtro = "", anteriores = "";
+  const botoes = ["", ...Object.keys(TIPOS_PROXIMOS), "VOPE"].map(tipo => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = tipo || "Todas";
+    b.setAttribute("aria-pressed", String(!tipo));
+    b.addEventListener("click", () => {
+      if (filtro === tipo) return;
+      selecionarFiltro(tipo);
+      atualizarAproximacoes();
+    });
+    $("apxFiltros").append(b);
+    return b;
+  });
+
+  function selecionarFiltro(tipo) {
+    filtro = tipo;
+    anteriores = "";
+    botoes.forEach(b => b.setAttribute("aria-pressed", String(b.textContent === (tipo || "Todas"))));
   }
 
-  // linhas da tabela: os mais rápidos e, se não estiver entre eles, o quartel da área
+  // Filtrar antes do limite dos seis, mantendo a ordem por tempo de percurso.
   function linhas() {
-    const l = calc.todos.slice(0, MOSTRAR);
-    for (const x of calc.todos) if (calc.area.has(x.k) && !l.includes(x)) l.push(x);
-    return l;
+    if (filtro) return calc.todos.filter(x => viaturasDe(x.q.nome)?.length);
+    return calc.todos.filter((x, i) => i < MOSTRAR || calc.area.has(x.k));
+  }
+
+  // Preserva os percursos escolhidos quando a atualização não muda os quartéis.
+  function sincronizar(nomes, novo) {
+    const mudouArea = nomes !== areaVista;
+    areaVista = nomes;
+    calc.area = quarteisDaArea(nomes);
+    const lista = linhas();
+    const chave = JSON.stringify(lista.map(x => x.k));
+    if (novo || mudouArea || anteriores !== chave) {
+      const rapido = lista.find(x => x.pts.length);
+      const mostrar = lista.filter(x => x.pts.length && (calc.area.has(x.k) || x === rapido));
+      visiveis = new Set(mostrar.map(x => x.k));
+      anteriores = chave;
+      desenharMapa();
+    }
+    desenharTabela(lista);
   }
 
   function percurso(seguinte, no) {
@@ -222,12 +251,13 @@
 
   // null = ainda sem resposta para esta morada
   function viaturasDe(quartel) {
-    if (typeof ultimosCarros === "undefined" || !ultimosCarros || ultimosCarros.c !== candidatos[sel]) return null;
+    if (!ultimosCarros?.todos || ultimosCarros.c !== candidatos[sel]) return null;
     const a = semAcentos(quartel), nomes = [];
     for (const x of ultimosCarros.todos) {
       if (x.classe !== "ok" || !x.quartel) continue;
+      if (filtro && x.tipo !== filtro && !(filtro === "VOPE" && ultimosCarros.vope.has(x.nome))) continue;
       const b = semAcentos(x.quartel);
-      if ((a.includes(b) || b.includes(a)) && !nomes.includes(x.nome)) nomes.push(x.nome);
+      if (b && (a.includes(b) || b.includes(a)) && !nomes.includes(x.nome)) nomes.push(x.nome);
     }
     return nomes;
   }
@@ -235,7 +265,22 @@
   // ---------- mapa ----------
 
   let mapa = null, pinoApx = null;
-  const camadaQuarteis = L.layerGroup(), camadaPercursos = L.layerGroup();
+  const camadaQuarteis = L.layerGroup(), camadaPercursos = L.layerGroup(), previa = L.layerGroup();
+  const moldura = $("apxMoldura"), ampliar = $("apxAmpliar");
+  ampliar.hidden = !document.fullscreenEnabled;
+  ampliar.addEventListener("click", async () => {
+    try {
+      if (document.fullscreenElement === moldura) await document.exitFullscreen();
+      else await moldura.requestFullscreen();
+    } catch { mostrarEstado("O navegador bloqueou o ecrã inteiro.", true); }
+  });
+  moldura.addEventListener("fullscreenchange", () => {
+    const ativo = document.fullscreenElement === moldura;
+    ampliar.setAttribute("aria-pressed", String(ativo));
+    ampliar.textContent = ativo ? "Sair do ecrã inteiro" : "⛶ Ampliar mapa";
+    mapa.invalidateSize();
+    desenharPercursos();
+  });
 
   // só se cria com o painel visível: o Leaflet precisa do tamanho da caixa
   function criarMapa() {
@@ -251,6 +296,7 @@
     });
     camadaQuarteis.addTo(mapa);
     camadaPercursos.addTo(mapa);
+    previa.addTo(mapa);
     new ResizeObserver(([e]) => { if (e.contentRect.width && e.contentRect.height) mapa.invalidateSize(); }).observe($("apxMapa"));
   }
 
@@ -258,7 +304,9 @@
     camadaPercursos.clearLayers();
     const pontos = [[calc.lat, calc.lng]];
     // cheio: o quartel da área (sem área conhecida, o mais rápido); os outros a tracejado e por baixo
-    const cheio = x => calc.area.size ? calc.area.has(x.k) : x === calc.todos[0];
+    const areaVisivel = [...visiveis].some(k => calc.area.has(k));
+    const primeiro = calc.todos.find(x => visiveis.has(x.k));
+    const cheio = x => areaVisivel ? calc.area.has(x.k) : x === primeiro;
     calc.todos.filter(x => visiveis.has(x.k) && x.pts.length).sort((a, b) => cheio(a) - cheio(b)).forEach(x => {
       const cor = CORES[x.k], tracejado = !cheio(x);
       L.polyline(x.pts, { color: "#fff", weight: 8, opacity: 0.9, interactive: false }).addTo(camadaPercursos);
@@ -277,6 +325,7 @@
     mapa.invalidateSize();
     camadaQuarteis.clearLayers();
     QUARTEIS.forEach((q, k) => {
+      if (filtro && !viaturasDe(q.nome)?.length) return;
       L.circleMarker([q.lat, q.lng], { radius: 7, color: "#fff", weight: 2, fillColor: CORES[k], fillOpacity: 1 })
         .bindTooltip(q.nome, { direction: "right", offset: [8, 0] }).addTo(camadaQuarteis);
     });
@@ -292,10 +341,19 @@
 
   // ---------- tabela ----------
 
-  function desenharTabela() {
+  function desenharTabela(lista) {
     const corpo = $("apxCorpo");
-    corpo.innerHTML = "";
-    for (const x of linhas()) {
+    const dados = ultimosCarros?.c === candidatos[sel] ? ultimosCarros : null;
+    const foco = corpo.contains(document.activeElement) && document.activeElement.id;
+    $("apxHora").textContent = dados?.hora ? "Recebido às " + dados.hora : "";
+    $("apxMensagem").textContent = dados?.erro ? "Falha ao consultar as viaturas."
+      : !candidatos[sel]?.quarteis?.length ? "Sem dados de viaturas para este ponto."
+      : !dados ? "A consultar viaturas…"
+      : !lista.length ? `Sem ${filtro} disponível nos quartéis do mapa.` : "";
+    $("apxTabela").hidden = !lista.length;
+    previa.clearLayers();
+    corpo.replaceChildren();
+    for (const x of lista) {
       const tr = document.createElement("tr"), viat = viaturasDe(x.q.nome);
       tr.className = "apx-linha" + (visiveis.has(x.k) ? " visto" : "");
       tr.title = "Mostrar / esconder o percurso";
@@ -303,21 +361,39 @@
       cor.className = "apx-cor";
       cor.style.background = CORES[x.k];
       const nome = document.createElement("td");
-      nome.append(cor, x.q.nome); // texto, nunca HTML
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.id = "percurso-" + x.k;
+      botao.disabled = !x.pts.length;
+      botao.setAttribute("aria-pressed", String(visiveis.has(x.k)));
+      botao.append(cor, x.q.nome);
+      nome.append(botao);
       if (calc.area.has(x.k)) nome.append(Object.assign(document.createElement("span"), { className: "apx-area", textContent: "área" }));
-      const outras = [minutos(x.t), isFinite(x.km) ? x.km.toFixed(1).replace(".", ",") + " km" : "—",
-        viat === null ? "…" : viat.length ? viat.join(", ") : "nenhuma"].map(txt => Object.assign(document.createElement("td"), { textContent: txt }));
+      const semDados = dados?.erro || !candidatos[sel]?.quarteis?.length;
+      const estado = viat === null ? (semDados ? "—" : "…") : viat.length ? "" : "nenhuma";
+      const distancia = isFinite(x.km) ? x.km.toFixed(1).replace(".", ",") + " km" : "—";
+      const outras = [minutos(x.t), distancia, estado].map(txt => Object.assign(document.createElement("td"), { textContent: txt }));
       outras[0].className = outras[1].className = "apx-num";
       outras[2].className = "apx-viat";
+      for (const nome of viat || []) outras[2].append(Object.assign(document.createElement("span"), { textContent: nome }));
       tr.append(nome, ...outras);
+      // Pré-visualizar sem deslocar o mapa nem alterar os percursos escolhidos.
+      tr.addEventListener("mouseenter", () => {
+        previa.clearLayers();
+        if (x.pts.length) L.polyline(x.pts, { color: CORES[x.k], weight: 7, opacity: .8, interactive: false }).addTo(previa);
+      });
+      tr.addEventListener("mouseleave", () => previa.clearLayers());
       tr.addEventListener("click", () => {
+        previa.clearLayers();
         if (!x.pts.length) return;
         if (!visiveis.delete(x.k)) visiveis.add(x.k);
         tr.classList.toggle("visto", visiveis.has(x.k));
+        botao.setAttribute("aria-pressed", String(visiveis.has(x.k)));
         desenharPercursos();
       });
       corpo.appendChild(tr);
     }
+    if (foco) $(foco)?.focus({ preventScroll: true });
   }
 
   // ---------- atualizar (chamada pelo separador, por desenharMapa e por verCarros) ----------
@@ -328,7 +404,6 @@
     if (painel.hidden) return;
     if (!mapaPonto) { apxSemMorada(); return; }
     const { lat, lng } = mapaPonto, meu = ++seq;
-    painel.classList.remove("velho");
     if (!g) {
       $("apxConteudo").hidden = true;
       try { await carregarRuas(); } catch (e) {
@@ -337,36 +412,32 @@
       }
       if (meu !== seq) return; // entretanto veio outra chamada, que trata de tudo
     }
-    $("apxConteudo").hidden = false;
-    if (!calc || calc.lat !== lat || calc.lng !== lng) {
+    const novo = !calc || calc.lat !== lat || calc.lng !== lng;
+    if (novo) {
+      $("apxConteudo").hidden = true;
       mostrarEstado("A calcular…");
       await pausa();
       if (meu !== seq) return;
       calc = calcular(lat, lng);
-      aplicarArea(candidatos[sel] && candidatos[sel].quarteis);
-      if (calc.no < 0) {
-        mostrarEstado("Sem ruas a menos de 300 m desta morada: não dá para calcular por estrada.", true);
-        $("apxCorpo").innerHTML = "";
-        return;
-      }
-      desenharMapa();
     }
-    if (calc.no < 0) return;
-    // a área chegou (ou mudou, com o pin arrastado) depois do cálculo: refaz os percursos visíveis
-    const nomes = candidatos[sel] && candidatos[sel].quarteis;
-    if (nomes !== areaVista) { aplicarArea(nomes); desenharPercursos(); }
+    if (calc.no < 0) {
+      mostrarEstado("Sem ruas a menos de 300 m desta morada: não dá para calcular por estrada.", true);
+      return;
+    }
+    $("apxConteudo").hidden = false;
+    sincronizar(candidatos[sel]?.quarteis, novo);
     if (pinoApx) pinoApx.dragging.enable(); // voltou a mesma morada (sem novo cálculo): o pin volta a arrastar-se
     mostrarEstado("");
     $("apxNota").textContent = `Tempos estimados pelas velocidades médias por tipo de via (OSM); até ao ponto de rua a ${Math.round(calc.d)} m.`;
-    desenharTabela();
   }
 
-  // sem morada localizada (a procurar outra, ou limpa): o painel fica esbatido com a mensagem
+  // sem morada localizada (a procurar outra, ou limpa): esconder os percursos anteriores
   function apxSemMorada() {
     seq++;
+    selecionarFiltro("");
+    $("apxConteudo").hidden = true;
     if (pinoApx) pinoApx.dragging.disable(); // como no mapa da morada: sem morada não se arrasta
     const painel = $("painelAproximacoes");
-    painel.classList.add("velho");
     if (!painel.hidden) mostrarEstado("Sem morada localizada: escreve uma morada para ver as aproximações.");
   }
 

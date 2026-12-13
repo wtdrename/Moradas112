@@ -32,8 +32,7 @@ async function diagnostico() {
 }
 if (location.hash === "#diagnostico") diagnostico();
 
-if (location.protocol === "file:") estado("Esta página tem de ser aberta em https://wtdrename.github.io/Moradas112/", true);
-else q112("ping", null, 1500)
+if (location.protocol !== "file:") q112("ping", null, 1500)
   .then(d => {
     setTimeout(avisarVersao, 800); // dá tempo às outras cópias de responderem
     if (!d.token) estado("Sem token — abre o goMAP uma vez para o script o apanhar.", true);

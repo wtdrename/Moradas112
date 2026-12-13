@@ -4,22 +4,28 @@
 <meta charset="utf-8">
 <!-- teste da atualização automática: 03/11/2026 -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moradas 112</title>
+<title>Moradas 112 · Aproximações</title>
 <!-- tema escolhido nas Definições: aplica-se já, antes de desenhar a página -->
 <script>try { const t = localStorage.getItem("moradasTema"); if (t) document.documentElement.dataset.tema = t; } catch {}</script>
 <!-- Leaflet 1.9.4 -->
 <link rel="stylesheet" href="vendor/leaflet.css">
-<link rel="stylesheet" href="css/estilos.css?v=20261127g">
+<link rel="stylesheet" href="css/estilos.css?v=20261213a">
 </head>
 <body>
+<div id="demoAviso" hidden>Demonstração · Dados fictícios · Sem ligação ao serviço</div>
 <main>
- <div id="coluna">
-  <h1>Moradas 112</h1>
+ <header>
+  <h1>Moradas <span>112</span></h1>
   <a id="atualizar" hidden href="/quarteis-112.user.js" target="_blank"></a>
   <div class="linha">
-    <input id="caixa" autofocus autocomplete="off" spellcheck="false" placeholder="Escreve a morada…">
+    <input id="caixa" aria-label="Pesquisar morada" autofocus autocomplete="off" spellcheck="false" placeholder="Escreve a morada…">
   </div>
-  <div id="estado"></div>
+  <details class="ajuda"><summary>Atalhos</summary>
+    <p><kbd>↑</kbd> <kbd>↓</kbd> Escolher morada<br><kbd>Enter</kbd> Marcar no goMAP<br><kbd>Esc</kbd> Limpar pesquisa<br><kbd>F2</kbd> Alternar entre pesquisa e notas</p>
+  </details>
+ </header>
+ <div id="coluna">
+  <div id="estado" role="status"></div>
   <div id="aviso" hidden></div>
   <div id="resultado" hidden>
     <div class="morada" id="rMorada"></div>
@@ -31,11 +37,7 @@
     <div id="rVoluntarios"></div>
     <button id="botaoGoMAP" type="button" disabled title="Enter">📍 Marcar no goMAP</button>
   </div>
-  <p class="ajuda">
-    Os resultados aparecem enquanto escreves. Erros de escrita são corrigidos na hora com a lista de ruas de Lisboa.
-    <kbd>↑</kbd><kbd>↓</kbd> escolhem outra morada · <kbd>Enter</kbd> marca no goMAP · <kbd>Esc</kbd> limpa ·
-    <kbd>F2</kbd> salta entre a morada e as notas.
-  </p>
+  <div id="semResultado">A morada, o quartel da área, os VOPE e os bombeiros voluntários aparecem aqui.</div>
  </div>
   <aside id="notas">
     <h2>Notas da chamada</h2>
@@ -51,10 +53,10 @@
   </aside>
   <aside id="mapa">
     <div class="tabs" role="tablist">
+      <button id="tabAproximacoes" type="button" role="tab" aria-selected="false" title="Tempo por estrada de cada quartel até à morada e o percurso">Aproximações</button>
       <button id="tabMapa" type="button" role="tab" class="ativa" aria-selected="true">Mapa</button>
       <button id="tabGoogle" type="button" role="tab" aria-selected="false" title="Google Maps no local da morada (só para ver: o pin arrasta-se no separador Mapa)">Google Maps</button>
-      <button id="tabAproximacoes" type="button" role="tab" aria-selected="false" title="Tempo por estrada de cada quartel até à morada e o percurso">Aproximações</button>
-      <button id="tabSugestoes" type="button" role="tab" aria-selected="false">Sugestões de moradas <span id="tabSugestoesN"></span></button>
+      <button id="tabSugestoes" type="button" role="tab" aria-selected="false">Sugestões <span id="tabSugestoesN"></span></button>
       <button id="tabFolha" type="button" role="tab" aria-selected="false" title="Definições: folha de viaturas, tema e larguras das colunas">⚙ Definições</button>
     </div>
     <div id="painelFolha" hidden>
@@ -104,11 +106,21 @@
     <div id="painelAproximacoes" hidden>
       <div id="apxEstado" role="status"></div>
       <div id="apxConteudo" hidden>
-        <div id="apxMoldura"><div id="apxMapa"></div></div>
+        <div id="apxMoldura">
+          <div id="apxMapa"></div>
+          <button type="button" id="apxAmpliar" hidden aria-pressed="false">⛶ Ampliar mapa</button>
+        </div>
+        <div class="apx-barra">
+          <div id="apxFiltros" role="group" aria-label="Filtrar por viatura disponível"></div>
+          <span id="apxHora" title="Hora da última resposta do script Quartéis 112"></span>
+        </div>
+        <div id="apxMensagem" role="status"></div>
+        <div class="apx-lista">
         <table id="apxTabela">
-          <thead><tr><th>Quartel</th><th class="apx-num">Tempo</th><th class="apx-num">Km</th><th>Viaturas disponíveis</th></tr></thead>
+          <thead><tr><th>Quartel</th><th class="apx-num">Tempo est.</th><th class="apx-num">Km</th><th>Viaturas disponíveis</th></tr></thead>
           <tbody id="apxCorpo"></tbody>
         </table>
+        </div>
         <div id="apxNota"></div>
       </div>
     </div>
@@ -138,14 +150,15 @@
 <script src="js/q112.js?v=20261119e"></script>
 <script src="js/gomap.js?v=20261123a"></script>
 <script src="js/ocorrencias.js?v=20261119e"></script>
-<script src="js/carros.js?v=20261127e"></script>
-<script src="js/mapa.js?v=20261127e"></script>
-<script src="js/aproximacoes.js?v=20261127g"></script>
-<script src="js/separadores.js?v=20261127e"></script>
+<script src="js/carros.js?v=20261213a"></script>
+<script src="js/mapa.js?v=20261213a"></script>
+<script src="js/aproximacoes.js?v=20261213a"></script>
+<script src="js/separadores.js?v=20261213a"></script>
+<script src="js/demo.js?v=20261213a"></script>
 <script src="js/folha.js?v=20261119e"></script>
-<script src="js/definicoes.js?v=20261119e"></script>
-<script src="js/pesquisa.js?v=20261119e"></script>
-<script src="js/arranque.js?v=20261119e"></script>
+<script src="js/definicoes.js?v=20261213a"></script>
+<script src="js/pesquisa.js?v=20261213a"></script>
+<script src="js/arranque.js?v=20261213a"></script>
 <script src="js/notas.js?v=20261201d"></script>
 <script>
 (() => {

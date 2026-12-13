@@ -123,6 +123,7 @@ async function pinoMovido({ lat, lng }) {
   const c = candidatos[sel];
   if (!ponto || !c) return;
   const meu = ++seqPino;
+  limparMeios(c);
   const longe = !c.pontoMorada || mapaL.distance([lat, lng], c.pontoMorada) > 30;
   ponto = { lat, lng, morada: longe ? "Ponto ajustado à mão" : c.MORADA, escrita: c.MORADA, semReferencia: longe };
   delete c.moradaAjustada;

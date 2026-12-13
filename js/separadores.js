@@ -10,11 +10,16 @@ function mudarTab(nome) {
   if (nome === "mapa" && mapaL) { mapaL.invalidateSize(); if (mapaPonto) mapaL.panTo([mapaPonto.lat, mapaPonto.lng], { animate: false }); }
   if (nome === "google") atualizarGoogle();
   if (nome === "aproximacoes") atualizarAproximacoes();
-  try { localStorage.setItem("moradasTab", nome); } catch {}
+  try { localStorage.setItem("moradasTabV2", nome); } catch {}
 }
 tabMapa.addEventListener("click", () => { mudarTab("mapa"); caixa.focus(); });
 tabGoogle.addEventListener("click", () => { mudarTab("google"); caixa.focus(); });
 tabAproximacoes.addEventListener("click", () => { mudarTab("aproximacoes"); caixa.focus(); });
 tabSugestoes.addEventListener("click", () => { mudarTab("sugestoes"); caixa.focus(); });
 tabFolha.addEventListener("click", () => mudarTab("folha"));
-try { if (localStorage.getItem("moradasTab") === "sugestoes" || localStorage.getItem("moradasTab") === "google" || localStorage.getItem("moradasTab") === "aproximacoes") mudarTab(localStorage.getItem("moradasTab")); } catch {}
+let inicial = "aproximacoes";
+try {
+  const guardado = localStorage.getItem("moradasTabV2");
+  if (["mapa", "sugestoes", "google"].includes(guardado)) inicial = guardado;
+} catch {}
+mudarTab(inicial);

@@ -47,7 +47,7 @@ function escolher(i) {
   linha($("rQuartel"), "Quartel", "…");
   linha($("rChefe"), "Chefe de serviço", "…");
   $("rOcorr").textContent = "A ver ocorrências…";
-  $("rCarros").textContent = $("rVoluntarios").textContent = "";
+  limparMeios(c);
   mapaEmEspera("A localizar " + c.MORADA + "…");
   verOcorrencias(c);
   areas(c).then(d => {
@@ -71,8 +71,7 @@ function escolher(i) {
 function mostrarAreas(c, d) {
   if (d.quartel.erro) {
     linha($("rQuartel"), "Quartel", d.quartel.erro, true);
-    c.quarteis = null; // sem quartel, os carros de um ponto anterior já não valem
-    $("rCarros").textContent = $("rVoluntarios").textContent = "";
+    limparMeios(c);
   } else {
     linha($("rQuartel"), "Quartel", (d.quartel.length ? d.quartel.join(" / ") : "fora das áreas do RSB")
       + (d.tambem && d.tambem.length ? ` (a rua passa também por: ${d.tambem.join(", ")} — põe o nº de porta para ter a certeza)` : ""));
@@ -80,6 +79,7 @@ function mostrarAreas(c, d) {
     c.ponto = d.ponto;
     c.chefe = d.chefe.erro ? [] : d.chefe.nomes;
     $("rCarros").textContent = "A ver carros…";
+    atualizarAproximacoes();
     verCarros(c);
     verVoluntarios(c);
   }
