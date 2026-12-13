@@ -244,6 +244,45 @@ function detetarNotas(texto) {
   return r;
 }
 
+// Delimitar só a rua e a porta, sem apanhar o andar, o telefone ou o resto da linha.
+// notasBase mantém os índices do texto para setRangeText.
+function trechoDaMorada(texto, morada, pesquisa) {
+  const base = notasBase(texto);
+  const rua = morada.split(",")[0].trim();
+  const palavras = semAcentos(rua).split(" ");
+  if (!palavras[0]) return null;
+  const tipo = TIPOS[palavras[0]];
+  if (tipo) palavras[0] = "(?:" + Object.keys(TIPOS).filter(t => TIPOS[t] === tipo).join("|") + ")";
+  const re = new RegExp("(?<![a-z0-9])" + palavras.join("[ .’'/-]+") + "(?![a-z0-9])", "g");
+  const ruas = [...base.matchAll(re)].map(m => [m.index, m.index + m[0].length]);
+
+  // Uma gralha pode já ter sido corrigida na pesquisa automática, mas não no texto.
+  if (!ruas.length) {
+    for (const m of base.matchAll(/^[ \t]*([a-z][a-z.'’ \t-]*?)(?=[ \t]*(?:,|(?:n\.?[º°]?|nr\.?|numero)?[ \t]*\d|$))/gm)) {
+      const escrita = m[1].trim();
+      if (semAcentos(ruaDaLinha(escrita)) !== semAcentos(rua)) continue;
+      const inicio = m.index + m[0].length - m[1].length;
+      ruas.push([inicio, inicio + escrita.length]);
+    }
+  }
+
+  const porta = /^[ \t,]+(?:(?:n\.?[º°]?|nr\.?|num\.?|numero)[ \t]*)?(\d{1,4}[a-z]?(?:[-/]\d{1,4}[a-z]?)?)(?![a-z0-9º°ª])/;
+  const numero = notasBase(morada.slice(rua.length)).match(porta)?.[1];
+  const consulta = notasBase(pesquisa);
+  const procurada = re.exec(consulta);
+  const pedida = procurada?.index === 0 ? consulta.slice(procurada[0].length).match(porta)?.[1] : "";
+  const resultados = [];
+  for (const [inicio, fim] of ruas) {
+    const n = base.slice(fim).match(porta);
+    const tel = n && [...texto.matchAll(RE_TEL)].some(m => m.index === fim + n[0].length - n[1].length);
+    const escrita = n && !tel ? n[1] : "";
+    if (escrita && escrita !== numero && escrita !== pedida && !numero?.split(/[-/]/).includes(escrita)) continue;
+    if (!escrita && numero && pedida) continue;
+    resultados.push({ inicio, texto: texto.slice(inicio, fim + (escrita ? n[0].length : 0)) });
+  }
+  return resultados.length === 1 ? resultados[0] : null;
+}
+
 // morada das notas a pôr na caixa de pesquisa, ou "" para não mexer. "moradaAuto" é a última que foi para a caixa.
 // Uma morada normal não substitui o que foi escrito à mão; a de uma regra (heliporto) substitui, uma vez, quando aparece
 function moradaParaCaixa(texto, moradaAuto, caixa) {
@@ -563,17 +602,61 @@ function dadosParaGoMAP() {
   // a morada detetada nas notas vai logo para a caixa de pesquisa (0,7 s depois de parar de escrever, para não
   // pesquisar uma rua a meio, nem "heli" a meio de "helicóptero"). O cursor fica nas notas.
   let moradaAuto = "", tAuto;
+  let ajusteNota = null, ruaDoPino = "";
+
+  // A resposta pode chegar depois de outra chamada ou de uma edição manual.
+  // Conservar o texto original também permite repor o ponto e a nota em conjunto.
+  window.prepararAjusteNota = c => {
+    const id = atualId;
+    const anterior = ajusteNota?.c === c && ajusteNota.id === id ? ajusteNota : null;
+    const moradaAtual = anterior?.escrita || c.MORADA;
+    const pesquisa = anterior?.escrita || caixa.value;
+    const localizar = () => trechoDaMorada(notas.value, moradaAtual, pesquisa);
+    const trecho = localizar();
+    if (!trecho || (anterior && trecho.texto !== anterior.escrita)) return () => {};
+    const original = anterior?.original || trecho.texto;
+
+    return morada => {
+      if (atualId !== id || candidatos[sel] !== c || !morada) return;
+      const atual = localizar();
+      if (atual?.texto !== trecho.texto) return;
+      const inicio = atual.inicio;
+      const fim = inicio + trecho.texto.length;
+      const escrita = morada === c.MORADA ? original : morada;
+      if (escrita === trecho.texto) return;
+      clearTimeout(tAuto);
+      notas.setRangeText(escrita, inicio, fim, "preserve");
+      ajusteNota = morada === c.MORADA ? null : { c, id, original, escrita };
+      ruaDoPino = detetarNotas(notas.value).ruas[0] || "";
+      esconderSugestao();
+      gravarAtual();
+      desenhar();
+      avisar("Morada atualizada pelo pin.");
+    };
+  };
+
+  window.reporMoradaNota = c => {
+    if (ajusteNota?.c !== c) return;
+    window.prepararAjusteNota(c)(c.MORADA);
+    // Mesmo se a morada foi editada à mão, o próximo ajuste parte do ponto original.
+    ajusteNota = null;
+  };
+
   // ao mudar de nota, a pesquisa da chamada anterior também sai, para a morada das notas poder ir para a caixa
   // (o que lá ficasse contava como escrito à mão e não era substituído)
   function limparCaixa() {
-    clearTimeout(tAuto); moradaAuto = "";
+    clearTimeout(tAuto); moradaAuto = ""; ajusteNota = null; ruaDoPino = "";
     const caixa = document.getElementById("caixa");
     caixa.value = ""; caixa.dispatchEvent(new Event("input"));
   }
   function moradaParaPesquisa() {
     const caixa = document.getElementById("caixa");
     // a morada saiu das notas e a caixa já tem outra: se voltar a aparecer, volta a contar
-    if (!detetarNotas(notas.value).ruas.length && caixa.value !== moradaAuto) moradaAuto = "";
+    const detetada = detetarNotas(notas.value).ruas[0];
+    // Escrever mais informações na chamada não deve voltar a centrar o mapa.
+    if (ruaDoPino && ruaDoPino === detetada) return;
+    ruaDoPino = "";
+    if (!detetada && caixa.value !== moradaAuto) moradaAuto = "";
     const rua = moradaParaCaixa(notas.value, moradaAuto, caixa.value);
     if (!rua) return;
     moradaAuto = rua;

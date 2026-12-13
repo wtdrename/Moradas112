@@ -123,6 +123,7 @@ async function pinoMovido({ lat, lng }) {
   const c = candidatos[sel];
   if (!ponto || !c) return;
   const meu = ++seqPino;
+  const ajustarNota = prepararAjusteNota(c);
   limparMeios(c);
   const longe = !c.pontoMorada || mapaL.distance([lat, lng], c.pontoMorada) > 30;
   ponto = { lat, lng, morada: longe ? "Ponto ajustado à mão" : c.MORADA, escrita: c.MORADA, semReferencia: longe };
@@ -152,6 +153,7 @@ async function pinoMovido({ lat, lng }) {
       $("rMorada").textContent = achada || "Sem morada neste ponto";
       $("rMoradaNota").textContent = "Ponto ajustado à mão · morada escrita: " + c.MORADA;
     }
+    if (achada || (p && !p.erro && p.escrita)) ajustarNota(ponto.morada);
     if (achada) { ponto.frente = p.frente; ponto.porta = p.porta; }
     mapaNota.textContent = "Ponto ajustado à mão — " + (achada ? `perto de ${achada}` + (p.d == null ? "" : ` (${Math.round(p.d)} m)`)
       : p && p.erro ? "morada: " + p.erro : "sem morada conhecida neste ponto")
@@ -168,7 +170,13 @@ async function pinoMovido({ lat, lng }) {
     atualizarGoMAP(c);
   }
 }
-$("mapaRepor").addEventListener("click", () => { escolher(sel); caixa.focus(); });
+$("mapaRepor").addEventListener("click", () => {
+  const c = candidatos[sel];
+  if (!c) return;
+  reporMoradaNota(c);
+  escolher(sel);
+  caixa.focus();
+});
 
 // a procurar outra morada: o mapa anterior fica esbatido até chegar o novo (nunca parece ser desta morada)
 function mapaEmEspera(msg) {
