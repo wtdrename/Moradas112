@@ -87,6 +87,13 @@
       <label id="rotuloSenha" hidden>Palavra-passe de distribuição
         <input id="senhaScript" type="password" autocomplete="off" spellcheck="false" required disabled>
       </label>
+      <div id="opcaoGuardar" hidden>
+        <label style="display:flex;align-items:center;gap:6px">
+          <input id="guardarScript" type="checkbox" style="width:auto"> Guardar acesso neste navegador
+        </label>
+        <small>Quem usar este perfil poderá descarregar o script sem a palavra-passe.</small>
+      </div>
+      <button id="esquecerScript" type="button" hidden>Esquecer acesso guardado</button>
       <button id="descarregarScript" type="submit" disabled>Descarregar script</button>
       <div id="estadoScript" role="status"></div>
     </form>
@@ -168,7 +175,7 @@
 <script src="js/definicoes.js?v=20261213b"></script>
 <script src="js/pesquisa.js?v=20261213a"></script>
 <script src="js/arranque.js?v=20261213a"></script>
-<script src="js/distribuicao.js?v=20261213f"></script>
+<script src="js/distribuicao.js?v=20261213g"></script>
 <script src="js/notas.js?v=20261213d"></script>
 <script>
 (() => {
