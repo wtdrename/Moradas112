@@ -16,7 +16,7 @@
 <main>
  <header>
   <h1>Moradas <span>112</span></h1>
-  <a id="atualizar" hidden href="/quarteis-112.user.js" target="_blank"></a>
+  <span id="atualizar" hidden></span>
   <div class="linha">
     <input id="caixa" aria-label="Pesquisar morada" autofocus autocomplete="off" spellcheck="false" placeholder="Escreve a morada…">
   </div>
@@ -80,6 +80,15 @@
         <button type="submit">Testar e adicionar</button>
       </fieldset>
       <div id="folhaEstado" role="status"></div>
+    </form>
+    <h3 id="tituloScript" hidden>Quartéis 112</h3>
+    <form id="obterScript" class="definicoes" autocomplete="off" hidden>
+      <div id="versaoScript" role="status">A verificar a versão disponível…</div>
+      <label id="rotuloSenha" hidden>Palavra-passe de distribuição
+        <input id="senhaScript" type="password" autocomplete="off" spellcheck="false" required disabled>
+      </label>
+      <button id="descarregarScript" type="submit" disabled>Descarregar script</button>
+      <div id="estadoScript" role="status"></div>
     </form>
     <h3>Página</h3>
     <div class="definicoes">
@@ -159,6 +168,7 @@
 <script src="js/definicoes.js?v=20261213b"></script>
 <script src="js/pesquisa.js?v=20261213a"></script>
 <script src="js/arranque.js?v=20261213a"></script>
+<script src="js/distribuicao.js?v=20261213f"></script>
 <script src="js/notas.js?v=20261213d"></script>
 <script>
 (() => {
